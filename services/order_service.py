@@ -16,6 +16,7 @@ class OrderService:
         self._order_repo = order_repo
         self._sample_repo = sample_repo
         self._lock = lock
+        assert order_repo.conn is sample_repo.conn, "OrderRepository and SampleRepository must share the same connection"
 
     def create_order(self, sample_id: str, customer_name: str, quantity: int) -> Order:
         if quantity <= 0:
@@ -44,10 +45,10 @@ class OrderService:
 
                 self._order_repo.update_status(order_id, OrderStatus.CONFIRMED)
                 self._order_repo.conn.commit()
+                return self._order_repo.get_by_id(order_id)
             except Exception:
                 self._order_repo.conn.rollback()
                 raise
-        return self._order_repo.get_by_id(order_id)
 
     def reject(self, order_id: int) -> Order:
         with self._lock:
@@ -58,10 +59,10 @@ class OrderService:
 
                 self._order_repo.update_status(order_id, OrderStatus.REJECTED)
                 self._order_repo.conn.commit()
+                return self._order_repo.get_by_id(order_id)
             except Exception:
                 self._order_repo.conn.rollback()
                 raise
-        return self._order_repo.get_by_id(order_id)
 
     def release(self, order_id: int) -> Order:
         with self._lock:
@@ -73,7 +74,7 @@ class OrderService:
                 self._sample_repo.decrement_stock(order.sample_id, order.quantity)
                 self._order_repo.update_status(order_id, OrderStatus.RELEASE)
                 self._order_repo.conn.commit()
+                return self._order_repo.get_by_id(order_id)
             except Exception:
                 self._order_repo.conn.rollback()
                 raise
-        return self._order_repo.get_by_id(order_id)
